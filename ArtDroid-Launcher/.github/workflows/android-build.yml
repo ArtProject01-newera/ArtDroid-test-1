@@ -29,13 +29,13 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Ensure Gradle Wrapper Executable
+      - name: Select Gradle Command
         run: |
           if [ -f gradle/wrapper/gradle-wrapper.jar ]; then
             chmod +x gradlew
-            echo "GRADLE_CMD=./gradlew" >> $GITHUB_ENV
+            echo "GRADLE_CMD=./gradlew" >> "$GITHUB_ENV"
           else
-            echo "GRADLE_CMD=gradle" >> $GITHUB_ENV
+            echo "GRADLE_CMD=gradle" >> "$GITHUB_ENV"
           fi
 
       - name: Run Unit Tests
@@ -50,20 +50,20 @@ jobs:
           name: ArtDroid-Debug-APK
           path: app/build/outputs/apk/debug/*.apk
 
-      - name: Decode Release Keystore (if configured)
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-        run: |
-          echo "$KEYSTORE_BASE64" | base64 --decode > app/release-keystore.jks
-
       - name: Build Release APK
         env:
-          KEYSTORE_FILE: ${{ secrets.KEYSTORE_BASE64 != '' && 'release-keystore.jks' || '' }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: $GRADLE_CMD assembleRelease
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > app/release-keystore.jks
+            export KEYSTORE_FILE="release-keystore.jks"
+          else
+            export KEYSTORE_FILE=""
+          fi
+          $GRADLE_CMD assembleRelease
 
       - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
